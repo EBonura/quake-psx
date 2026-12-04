@@ -22,9 +22,19 @@ commands = [
   ["cargo", "run", "--locked", "--release", "--manifest-path", "host/quake-build/Cargo.toml", "--", "build"],
   ["cargo", "run", "--locked", "--release", "--manifest-path", "host/quake-build/Cargo.toml", "--", "ship-boot"],
 ]
-collect = { "quake-psx.bin" = "dist/quake-psx.bin", "quake-psx.cue" = "dist/quake-psx.cue", "quake-psx.exe" = "dist/quake-psx.exe", "link.map" = "build-psoxide-ship-boot/quake-psx.map" }
+collect = { "quake-psx.bin" = "dist/quake-psx.bin", "quake-psx.cue" = "dist/quake-psx.cue", "quake-psx.exe" = "dist/quake-psx.exe", "link.map" = "build-psoxide-ship-boot/quake-psx.map", "quake-psx.order" = "build-psoxide-layout/quake-psx.order", "quake-psx.order.placed" = "build-psoxide-layout/quake-psx.order.placed" }
 disc = "quake-psx.cue"
 map = "link.map"
+# The ordering file the committed layout gave the link (host/quake-build `layout_order`) and its
+# .placed sidecar: the harness checks the ship map followed it.
+order = "quake-psx.order"
+exe = "quake-psx.exe"
+# The layout `psoxide-test layout` searches over the ship windows. QUAKE_PSX_NO_LAYOUT gives the
+# unordered first link; the script `place` reads is the one game/build.rs generates (psoxide.ld
+# with the world-pass rule), which the driver keeps beside the ordering file.
+layout_files = ["game/pgo/quake-psx.layout"]
+unordered_env = { QUAKE_PSX_NO_LAYOUT = "1" }
+link_script = "build-psoxide-layout/quake-psoxide.ld"
 
 # The journey disc: the game at the fixed 30 Hz step plus the read-only state block
 # (JOURNEY_STATE). The chain journey and the cross-emulator smoke play it.
@@ -53,6 +63,22 @@ tape = "tests/journeys/e1-chain/tapes/seg-00-to-e1m1.pxtape"
 from = { kind = "ram", sym = "JOURNEY_STATE", offset = 12, size = 4, op = "ge", value = 90 }
 until = { kind = "ram", sym = "JOURNEY_STATE", offset = 12, size = 4, op = "ge", value = 135 }
 max_polls = 200
+offsets = [-48, -36, -24, -12, 0, 12, 24, 36]
+
+# The shipping game on the same recorded play: tests/pgo/start-walk.pxtape is the chain's first two
+# tapes back to back (tests/journeys/e1-chain/tapes seg-00 then seg-01), counted from QUAKE_READY,
+# the poll the chain's tapes are rebased to (the first frame of the main menu over the Start map).
+# The shipping game steps its world by the vblanks each frame took, not the journey disc's fixed
+# 30 Hz, so the play wanders from the recording after the first steps and never reaches E1M1: it
+# stays in the Start map (new game, the skill and episode halls, the axe and the shotgun).
+# Polls 100..1100 from the anchor are that gameplay.
+[[speed]]
+name = "start-walk"
+build = "ship"
+anchor = { kind = "ram", sym = "QUAKE_READY", size = 4, op = "eq", value = 1 }
+anchor_max_polls = 600
+tape = "tests/pgo/start-walk.pxtape"
+polls = [100, 1100]
 offsets = [-48, -36, -24, -12, 0, 12, 24, 36]
 
 [journeys]
