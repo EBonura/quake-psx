@@ -197,6 +197,22 @@ fn main() {
         linker_source.replacen(text_marker, &world_pass, 1),
     )
     .unwrap_or_else(|error| panic!("write {}: {error}", quake_linker.display()));
+    // host/quake-build names where to copy the generated script: `psoxide-pgo place` reads the
+    // sections it names ahead of the catch-all (the world pass) and leaves them where it puts them.
+    println!("cargo:rerun-if-env-changed=QUAKE_PSX_LINK_SCRIPT");
+    if let Some(copy) = env::var_os("QUAKE_PSX_LINK_SCRIPT") {
+        fs::copy(&quake_linker, &copy)
+            .unwrap_or_else(|error| panic!("copy the linker script to {copy:?}: {error}"));
+    }
+    // The ordering file `psoxide-pgo place` gives this link from the committed layout
+    // (host/quake-build `layout_order`), for this link only. Without it the link is unchanged.
+    println!("cargo:rerun-if-env-changed=PSOXIDE_LINK_ORDER");
+    if let Some(order) = env::var_os("PSOXIDE_LINK_ORDER") {
+        println!(
+            "cargo:rustc-link-arg=--symbol-ordering-file={}",
+            order.to_string_lossy()
+        );
+    }
 
     // The shipping executable and repository implementation are Rust-only.
     let monster_overlay = env::var_os("CARGO_FEATURE_MONSTER_CODE_OVERLAY").is_some();

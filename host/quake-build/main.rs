@@ -4687,37 +4687,72 @@ fn build_game(root: &Path, feature: Option<&str>, fresh_target: bool) -> Result<
     // here.
     command.env("RUSTFLAGS", rustflags.join(" "));
     command.env("CARGO_TARGET_DIR", game.join("target"));
-    // The map is only rewritten by a link, and cargo re-uplifts an earlier
-    // feature set's executable without linking, which would leave another
-    // build's map beside it. Remove the linked outputs so this build links.
-    force_guest_relink(&stage.path)?;
-    run(&mut command)?;
-    let staged_exe = game_exe(&stage.path);
-    if fs::read(&staged_exe)?.starts_with(b"\x7fELF") {
-        monster_code::compose(root, &staged_exe, &map)?;
-    } else {
-    if !delay_slot_nops {
-        // Reroute every branch whose delay-slot load the branch target (or
-        // fall-through, or jump-table target) consumes one instruction too
-        // early through psx-rt's HAZARD_TRAMPOLINES, then rescan; a hazard
-        // the patcher cannot fix fails the build. With the map each switch's
-        // jump table is proven and bounded to its function.
-        // The stage carries only the SDK link closure; the tool lives in
-        // the hydrated checkout.
-        run_hazard_tool(
-            root,
-            "hazard-patch",
-            &[staged_exe.as_os_str(), "--map".as_ref(), map.as_os_str()],
-        )?;
+    // game/build.rs copies the linker script it generates (the world-pass rule) here, for
+    // `psoxide-pgo place` and the harness's layout search.
+    command.env(LINK_SCRIPT_ENV, stage.path.join(GENERATED_LINK_SCRIPT));
+    // A shipping link with the committed layout is made twice (see `layout_order`): the first
+    // in the linker's own order, the second in the order the layout gives that link's code.
+    let shipping = feature.is_none() && fresh_target;
+    if shipping {
+        clear_layout_outputs(root)?;
     }
-    // Prove every psx-rt scratchpad stack call tree fits its region (and,
-    // in an image without one, that none is linked).
-    run_hazard_tool(
-        root,
-        "stack-guard",
-        &[staged_exe.as_os_str(), map.as_os_str()],
-    )?;
-    }
+    let mut ordered: Option<PathBuf> = None;
+    let staged_exe = loop {
+        // The map is only rewritten by a link, and cargo re-uplifts an earlier
+        // feature set's executable without linking, which would leave another
+        // build's map beside it. Remove the linked outputs so this build links.
+        force_guest_relink(&stage.path)?;
+        run(&mut command)?;
+        let staged_exe = game_exe(&stage.path);
+        if fs::read(&staged_exe)?.starts_with(b"\x7fELF") {
+            monster_code::compose(root, &staged_exe, &map)?;
+        } else {
+            if !delay_slot_nops {
+                // Reroute every branch whose delay-slot load the branch target (or
+                // fall-through, or jump-table target) consumes one instruction too
+                // early through psx-rt's HAZARD_TRAMPOLINES, then rescan; a hazard
+                // the patcher cannot fix fails the build. With the map each switch's
+                // jump table is proven and bounded to its function.
+                // The stage carries only the SDK link closure; the tool lives in
+                // the hydrated checkout.
+                run_hazard_tool(
+                    root,
+                    "hazard-patch",
+                    &[staged_exe.as_os_str(), "--map".as_ref(), map.as_os_str()],
+                )?;
+            }
+            // Prove every psx-rt scratchpad stack call tree fits its region (and,
+            // in an image without one, that none is linked).
+            run_hazard_tool(
+                root,
+                "stack-guard",
+                &[staged_exe.as_os_str(), map.as_os_str()],
+            )?;
+        }
+        if shipping {
+            keep_link_script(root, &stage.path)?;
+            if ordered.is_none() {
+                if let Some(order) = layout_order(root, &staged_exe, &map)? {
+                    command.env(LINK_ORDER_ENV, &order);
+                    ordered = Some(order);
+                    continue;
+                }
+            }
+        }
+        if let Some(order) = &ordered {
+            // ld.lld drops an ordering-file name it cannot find without a word: prove the
+            // relink put every placed function where the model did.
+            psoxide_pgo(
+                root,
+                &[
+                    OsString::from("followed"),
+                    order.as_os_str().to_owned(),
+                    map.as_os_str().to_owned(),
+                ],
+            )?;
+        }
+        break staged_exe;
+    };
     // A frame-path function the SDK lists under `[inline]` must not be in the image as a
     // function: the compiler's inline choice depends on the size of the program, so the
     // examples cannot show it and this check does.
@@ -4743,6 +4778,93 @@ fn build_game(root: &Path, feature: Option<&str>, fresh_target: bool) -> Result<
     audit_console_image(&staged_exe)?;
     println!("guest recipe: {} (built in place)", recipe.sha256);
     Ok(())
+}
+
+/// The I-cache layout profile of the shipping link (psoxide-pgo, `psoxide-test layout` searches
+/// it over the ship build's windows). The R3000's 4 KB instruction cache is direct-mapped, so
+/// which functions share a cache set decides how often the hot ones evict each other.
+/// `psoxide-pgo place` turns it into a function order for the link at hand and the link is
+/// repeated in that order: the code is identical, only its addresses move.
+const SHIPPED_LAYOUT: &str = "game/pgo/quake-psx.layout";
+/// Set to link the shipping build in the linker's own order (the search's first link).
+const NO_LAYOUT_ENV: &str = "QUAKE_PSX_NO_LAYOUT";
+/// The ordering file game/build.rs passes to the link (the SDK's convention, as every guest).
+const LINK_ORDER_ENV: &str = "PSOXIDE_LINK_ORDER";
+/// Where game/build.rs copies the linker script it generates.
+const LINK_SCRIPT_ENV: &str = "QUAKE_PSX_LINK_SCRIPT";
+const GENERATED_LINK_SCRIPT: &str = "game/target/quake-psoxide.ld";
+/// The last shipping link's ordering file (with the `.placed` sidecar `place` writes) and the
+/// linker script it placed with, for the harness (`order`, `link_script` in psoxide-test.toml).
+const LAYOUT_DIR: &str = "build-psoxide-layout";
+const SHIPPED_ORDER: &str = "quake-psx.order";
+const SHIPPED_LINK_SCRIPT: &str = "quake-psoxide.ld";
+
+/// Run the pinned SDK's psoxide-pgo.
+fn psoxide_pgo(root: &Path, args: &[OsString]) -> Result<()> {
+    let mut command = Command::new(require_tool(&["cargo"])?);
+    command
+        .current_dir(root)
+        .args(["run", "--quiet", "--release", "--locked", "--manifest-path"])
+        .arg(root.join(".psoxide/tools/psoxide-pgo/Cargo.toml"))
+        .arg("--")
+        .args(args);
+    run(&mut command)
+}
+
+/// Drop the last shipping link's ordering file, so a link in the default order leaves none.
+fn clear_layout_outputs(root: &Path) -> Result<()> {
+    let directory = root.join(LAYOUT_DIR);
+    for name in [SHIPPED_ORDER.to_string(), format!("{SHIPPED_ORDER}.placed")] {
+        match fs::remove_file(directory.join(name)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(error.into())
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Copy the linker script the link just used (game/build.rs: psoxide.ld with the world-pass
+/// rule) to `LAYOUT_DIR`: `place` keeps every section a script names ahead of its catch-all
+/// where the script puts it, so the world pass stays together and in its order.
+fn keep_link_script(root: &Path, stage: &Path) -> Result<()> {
+    let directory = root.join(LAYOUT_DIR);
+    fs::create_dir_all(&directory)?;
+    let generated = stage.join(GENERATED_LINK_SCRIPT);
+    fs::copy(&generated, directory.join(SHIPPED_LINK_SCRIPT))
+        .map_err(|error| format!("no linker script at {} ({error})", generated.display()))?;
+    Ok(())
+}
+
+/// The ordering file the committed layout gives the link just made (its map and finished
+/// executable), or `None` when there is no layout or `QUAKE_PSX_NO_LAYOUT` is set. A layout
+/// that no longer binds to the code is an error, never a silently slower link.
+fn layout_order(root: &Path, exe: &Path, map: &Path) -> Result<Option<PathBuf>> {
+    let layout = root.join(SHIPPED_LAYOUT);
+    if !layout.is_file() || env::var_os(NO_LAYOUT_ENV).is_some() {
+        return Ok(None);
+    }
+    let directory = root.join(LAYOUT_DIR);
+    let order = directory.join(SHIPPED_ORDER);
+    psoxide_pgo(
+        root,
+        &[
+            "place".into(),
+            layout.into_os_string(),
+            map.as_os_str().to_owned(),
+            exe.as_os_str().to_owned(),
+            directory.join(SHIPPED_LINK_SCRIPT).into_os_string(),
+            order.as_os_str().to_owned(),
+        ],
+    )
+    .map_err(|error| {
+        format!(
+            "{SHIPPED_LAYOUT} does not place on this link ({error}); search it again with \
+             `psoxide-test layout`, or set {NO_LAYOUT_ENV}=1 to link in the default order"
+        )
+    })?;
+    Ok(Some(order))
 }
 
 fn stage_world_chunks(root: &Path, build: &Path) -> Result<PathBuf> {
@@ -5014,7 +5136,15 @@ fn verify_component_inputs(root: &Path, local: Option<&Path>) -> Result<()> {
 fn capture_shipping_inputs(root: &Path, sdk: &PsoxideSource, pak: &Path) -> Result<ShippingInputs> {
     reject_shipping_environment()?;
     let quake_revision = git_capture(root, &["rev-parse", "HEAD"])?;
-    let quake_status = git_capture(root, &["status", "--porcelain", "--untracked-files=normal"])?;
+    let quake_status = git_capture(root, &["status", "--porcelain", "--untracked-files=all"])?;
+    // `psoxide-test layout` writes the searched layout and relinks before it is committed. The
+    // layout is a guest recipe input (under game/), so guest_recipe_sha256 below still names
+    // the exact bytes this build linked with.
+    let quake_status = quake_status
+        .lines()
+        .filter(|line| line.get(3..) != Some(SHIPPED_LAYOUT))
+        .collect::<Vec<_>>()
+        .join("\n");
     require_clean_revision("Quake source", &quake_revision, &quake_status, None)?;
 
     let (declared_revision, psoxide_source_kind, local_checkout) = declared_psoxide_contract(sdk)?;
