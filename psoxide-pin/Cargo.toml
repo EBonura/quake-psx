@@ -7,4 +7,4 @@ publish = false
 [workspace]
 
 [dependencies]
-psoxide-link = { git = "https://github.com/EBonura/PSoXide.git", rev = "80d432926e69dc0bc6ac328c3c9b143a8d875754" }
+psoxide-link = { git = "https://github.com/EBonura/PSoXide.git", rev = "270dabca7b91ca123a6f435ab8754e56ab3f4af2" }

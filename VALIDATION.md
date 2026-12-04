@@ -7,7 +7,7 @@ contains the exact Quake and PSoXide revisions and artifact hashes.
 The current release candidate uses PSoXide revision:
 
 ```text
-80d432926e69dc0bc6ac328c3c9b143a8d875754
+270dabca7b91ca123a6f435ab8754e56ab3f4af2
 ```
 
 ## Host tests
