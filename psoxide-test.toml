@@ -31,7 +31,8 @@ order = "quake-psx.order"
 exe = "quake-psx.exe"
 # The layout `psoxide-test layout` searches over the ship windows. QUAKE_PSX_NO_LAYOUT gives the
 # unordered first link; the script `place` reads is the one game/build.rs generates (psoxide.ld
-# with the world-pass rule), which the driver keeps beside the ordering file.
+# with the world-pass rule) followed by game/monster-overlay.ld, which the driver keeps beside the
+# ordering file.
 layout_files = ["game/pgo/quake-psx.layout"]
 unordered_env = { QUAKE_PSX_NO_LAYOUT = "1" }
 link_script = "build-psoxide-layout/quake-psoxide.ld"

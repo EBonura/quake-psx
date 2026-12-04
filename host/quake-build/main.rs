@@ -4825,15 +4825,20 @@ fn clear_layout_outputs(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Copy the linker script the link just used (game/build.rs: psoxide.ld with the world-pass
-/// rule) to `LAYOUT_DIR`: `place` keeps every section a script names ahead of its catch-all
-/// where the script puts it, so the world pass stays together and in its order.
+/// Write the `.text` rules the link just placed with to `LAYOUT_DIR`, for `place`: the script
+/// game/build.rs generates (psoxide.ld with the world-pass rule), then game/monster-overlay.ld.
+/// `place` leaves every section a script names by pattern where the script puts it and orders
+/// only the catch-all's, so the world pass stays together and in its order at the head of
+/// .text, and the functions the overlay script sends to the cold overlay images (save, load,
+/// card, doors) are never listed as resident code to order.
 fn keep_link_script(root: &Path, stage: &Path) -> Result<()> {
     let directory = root.join(LAYOUT_DIR);
     fs::create_dir_all(&directory)?;
     let generated = stage.join(GENERATED_LINK_SCRIPT);
-    fs::copy(&generated, directory.join(SHIPPED_LINK_SCRIPT))
+    let mut script = fs::read_to_string(&generated)
         .map_err(|error| format!("no linker script at {} ({error})", generated.display()))?;
+    script.push_str(&fs::read_to_string(root.join("game/monster-overlay.ld"))?);
+    fs::write(directory.join(SHIPPED_LINK_SCRIPT), script)?;
     Ok(())
 }
 
