@@ -1,43 +1,73 @@
 # Written by `psoxide-test bless`; edit only by blessing again (decision 4: a bar changes by editing
 # psoxide-test.toml with a reason, never by hand-editing these numbers).
 schema = 1
-blessed_commit = "5b6cb252c9f70e152fcd6dd324ab46a2b26a8efc"
-sdk_pin = "80d432926e69dc0bc6ac328c3c9b143a8d875754"
+blessed_commit = "2cf51ec06ecd48dc5db6b7cc3d157a762461271e"
+sdk_pin = "270dabca7b91ca123a6f435ab8754e56ab3f4af2"
 
 [size.ship]
-text = 496052
+text = 497120
 data = 31496
 bss = 299616
-free = 1142744
+free = 1141688
 
 [speed.start-hall-walk]
 offsets = [-48, -36, -24, -12, 0, 12, 24, 36]
 flips = [44, 45, 45, 45, 45, 45, 45, 44]
-work_per_frame = [1093186, 1076972, 1071674, 1109176, 1130911, 1112595, 1089219, 1008082]
-frame_work_p99 = [1142473, 1142473, 1134473, 2811267, 2811265, 2811259, 2811259, 1142473]
+work_per_frame = [1093343, 1080999, 1075704, 1113126, 1133134, 1112536, 1088960, 1007705]
+frame_work_p99 = [1142474, 1142474, 1134522, 2811170, 2811170, 2811170, 2811175, 1142484]
 vblanks = ["2:43", "2:44", "2:44", "2:43,5:1", "2:43,5:1", "2:43,5:1", "2:43,5:1", "2:43"]
-layouts = []
+
+[[speed.start-hall-walk.layouts]]
+path = "game/pgo/quake-psx.layout"
+sha256 = "2f3050908e382de37103fb072b897f27fb3ea707edac7938629b7f4d73295af4"
+
+[speed.start-hall-walk.layouts.searched]
+method = "conflict"
+passes = 4
 
 [speed.start-hall-walk.identity]
 tape = "tests/journeys/e1-chain/tapes/seg-00-to-e1m1.pxtape"
 tape_sha256 = "2a0cc75050c7475450ceab4063139bf1fdadb8fafe8c8185adb07d76c66343b3"
-window = 'located from {"kind":"ram","offset":12,"op":"ge","size":4,"sym":"JOURNEY_STATE","value":90} until {"kind":"ram","offset":12,"op":"ge","size":4,"sym":"JOURNEY_STATE","value":135} max_polls 200'
+window = 'located from {"kind":"ram","offset":12,"op":"ge","size":4,"sym":"JOURNEY_STATE","value":90} until {"kind":"ram","offset":12,"op":"ge","size":4,"sym":"JOURNEY_STATE","value":135}'
+offsets = [-48, -36, -24, -12, 0, 12, 24, 36]
+launch_args = []
+gate_revision = "97cd078f9d2a33eb6aff274541bccc118f5b12e8"
+
+[speed.start-walk]
+offsets = [-48, -36, -24, -12, 0, 12, 24, 36]
+flips = [1000, 1000, 1000, 1000, 1000, 1000, 1001, 1000]
+work_per_frame = [1096459, 1095982, 1097276, 1097090, 1097082, 1097653, 1096275, 1096670]
+frame_work_p99 = [2262021, 2262021, 2262021, 2262021, 2262021, 2262021, 2256392, 2262021]
+vblanks = ["2:945,3:38,4:10,5:4,6:2", "2:945,3:38,4:10,5:4,6:2", "2:945,3:38,4:10,5:4,6:2", "2:945,3:38,4:10,5:4,6:2", "2:945,3:38,4:10,5:4,6:2", "2:945,3:38,4:10,5:4,6:2", "2:946,3:38,4:10,5:4,6:2", "2:945,3:38,4:10,5:4,6:2"]
+
+[[speed.start-walk.layouts]]
+path = "game/pgo/quake-psx.layout"
+sha256 = "2f3050908e382de37103fb072b897f27fb3ea707edac7938629b7f4d73295af4"
+
+[speed.start-walk.layouts.searched]
+method = "conflict"
+passes = 4
+
+[speed.start-walk.identity]
+tape = "tests/pgo/start-walk.pxtape"
+tape_sha256 = "68e3d89a2fa3ca0aca5f3d0dad2021de12a05014dfb467dd2de8be5d3960d653"
+window = 'anchored at {"kind":"ram","op":"eq","size":4,"sym":"QUAKE_READY","value":1}; polls 100..1100 from the anchor'
 offsets = [-48, -36, -24, -12, 0, 12, 24, 36]
 launch_args = []
 gate_revision = "97cd078f9d2a33eb6aff274541bccc118f5b12e8"
 
 [journeys.e1-chain]
-ticks = 17956
+ticks = 17963
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m1]
-ticks = 7237
+ticks = 7240
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m2]
-ticks = 10938
+ticks = 10937
 open_loop = 0
 clock_waits = 0
 
@@ -47,45 +77,45 @@ open_loop = 0
 clock_waits = 0
 
 [journeys.e1m4]
-ticks = 15755
+ticks = 15758
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m4-secret]
-ticks = 16227
+ticks = 16231
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m5]
-ticks = 17373
+ticks = 17357
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m6]
-ticks = 11275
+ticks = 11271
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m7]
-ticks = 5542
+ticks = 5535
 open_loop = 0
 clock_waits = 0
 
 [journeys.e1m8]
-ticks = 12968
+ticks = 12936
 open_loop = 0
 clock_waits = 0
 
 [journeys.smoke-boot-play]
-ticks = 1506
+ticks = 1507
 open_loop = 0
 clock_waits = 0
 
 [host]
-"e1m1-chain-bench@mister" = 1937640331
-"e1m1-chain-bench@mister,gpu-irq=never" = 1939924964
-"e1m1-chain-bench@real" = 1937640331
-heap-free = 40360
+"e1m1-chain-bench@mister" = 1939354309
+"e1m1-chain-bench@mister,gpu-irq=never" = 1943923831
+"e1m1-chain-bench@real" = 1939354309
+heap-free = 39304
 
 [maps]
-ship = "23f7330d9054fde369a1774a3ec317698248004df8b90a1c98b35cfe76f88eec"
+ship = "4796579a50fcb6f1f258ee85471cffdd19b2a34480a54a8e76e59b0dc217727f"
