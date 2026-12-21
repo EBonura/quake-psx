@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
 
       - name: Check PSoXide project inputs
-        uses: EBonura/PSoXide/.github/actions/verify@7d452fc13b9ad1d9ac2c73ad0428c539a0c01edf
+        uses: EBonura/PSoXide/.github/actions/verify@7dc119e60bd04670544daa43206feeafc04dc9bc
         with:
           path: quake
       - name: Resolve and validate the release version
@@ -154,7 +154,7 @@ jobs:
           # The shareware licence must travel with the data, byte for byte.
           echo "070cdf6a6410adef8fb5f83a4e5ccdb9e2301d2e48d460bb3a67a0f5ba9d70a8  release/SLICNSE.TXT" | sha256sum --check
 
-          release_dir="$RUNNER_TEMP/quake-psx-$RELEASE_VERSION"
+          release_dir="$GITHUB_WORKSPACE/quake-psx-$RELEASE_VERSION"
           install -d "$release_dir"
           install -m 0644 \
             dist/quake-psx.bin \
@@ -179,37 +179,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
-
-      - name: Install official itch.io butler
-        if: steps.release.outputs.deploy == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          butler_dir="$RUNNER_TEMP/butler"
-          install -d "$butler_dir"
-          curl --fail --location --show-error --retry 5 \
-            https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default \
-            --output "$RUNNER_TEMP/butler.zip"
-          unzip -q "$RUNNER_TEMP/butler.zip" -d "$butler_dir"
-          chmod +x "$butler_dir/butler"
-          echo "$butler_dir" >> "$GITHUB_PATH"
-          "$butler_dir/butler" version
-
-      - name: Verify itch.io project access
-        if: steps.release.outputs.deploy == 'true'
-        shell: bash
+      - name: Verify the shareware package and optionally publish
+        uses: EBonura/PSoXide/.github/actions/itch-publish@7dc119e60bd04670544daa43206feeafc04dc9bc
+        with:
+          source-dir: quake-psx-${{ steps.release.outputs.version }}
+          target: ${{ env.ITCH_TARGET }}
+          user-version: ${{ steps.release.outputs.version }}
+          publish: ${{ steps.release.outputs.deploy }}
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: butler status "${ITCH_TARGET%:*}"
-
-      - name: Publish the versioned build to itch.io
-        if: steps.release.outputs.deploy == 'true'
-        shell: bash
-        env:
-          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
-          RELEASE_DIRECTORY: ${{ steps.package.outputs.directory }}
-        run: |
-          set -euo pipefail
-          butler push "$RELEASE_DIRECTORY" "$ITCH_TARGET" \
-            --userversion "$RELEASE_VERSION"
