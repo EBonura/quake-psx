@@ -43,6 +43,10 @@ jobs:
           path: quake
           persist-credentials: false
 
+      - name: Check PSoXide project inputs
+        uses: EBonura/PSoXide/.github/actions/verify@7d452fc13b9ad1d9ac2c73ad0428c539a0c01edf
+        with:
+          path: quake
       - name: Resolve and validate the release version
         id: release
         shell: bash

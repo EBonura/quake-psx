@@ -5,6 +5,8 @@ name: Build the standalone disc
 # requests and by hand, so a change to the builder, the music or the SDK pin is
 # checked before it reaches a release tag.
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -34,6 +36,10 @@ jobs:
           path: quake
           persist-credentials: false
 
+      - name: Check PSoXide project inputs
+        uses: EBonura/PSoXide/.github/actions/verify@7d452fc13b9ad1d9ac2c73ad0428c539a0c01edf
+        with:
+          path: quake
       - name: Install host build requirements
         shell: bash
         run: |
