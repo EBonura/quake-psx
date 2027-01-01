@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
 
       - name: Check PSoXide project inputs
-        uses: EBonura/PSoXide/.github/actions/verify@7dc119e60bd04670544daa43206feeafc04dc9bc
+        uses: EBonura/PSoXide/.github/actions/verify@72deffa641d8e8c2e413eb76ac52680a7fa7ec30
         with:
           path: quake
       - name: Resolve and validate the release version
@@ -171,6 +171,25 @@ jobs:
           test "$(find "$release_dir" -maxdepth 1 -type f | wc -l)" -eq 9
           echo "directory=$release_dir" >> "$GITHUB_OUTPUT"
 
+      - name: Make the verified CHD package
+        # Same run, same staged disc: the CHD is written from the cue and bin
+        # above and every sector is compared with the bin; a difference fails
+        # the run before anything is published. The licence files travel with
+        # it exactly as with the bin/cue package.
+        uses: EBonura/PSoXide/.github/actions/chd@72deffa641d8e8c2e413eb76ac52680a7fa7ec30
+        with:
+          package-dir: quake-psx-${{ steps.release.outputs.version }}
+          out-dir: quake-psx-chd-${{ steps.release.outputs.version }}
+
+      - name: Retain the verified CHD as a workflow artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: quake-psx-chd-${{ steps.release.outputs.version }}
+          path: quake-psx-chd-${{ steps.release.outputs.version }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
       - name: Retain the versioned disc as a workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -180,10 +199,20 @@ jobs:
           retention-days: 30
           compression-level: 0
       - name: Verify the shareware package and optionally publish
-        uses: EBonura/PSoXide/.github/actions/itch-publish@7dc119e60bd04670544daa43206feeafc04dc9bc
+        uses: EBonura/PSoXide/.github/actions/itch-publish@72deffa641d8e8c2e413eb76ac52680a7fa7ec30
         with:
           source-dir: quake-psx-${{ steps.release.outputs.version }}
           target: ${{ env.ITCH_TARGET }}
+          user-version: ${{ steps.release.outputs.version }}
+          publish: ${{ steps.release.outputs.deploy }}
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+
+      - name: Verify the shareware CHD package and optionally publish
+        uses: EBonura/PSoXide/.github/actions/itch-publish@72deffa641d8e8c2e413eb76ac52680a7fa7ec30
+        with:
+          source-dir: quake-psx-chd-${{ steps.release.outputs.version }}
+          target: ${{ env.ITCH_TARGET }}-chd
           user-version: ${{ steps.release.outputs.version }}
           publish: ${{ steps.release.outputs.deploy }}
         env:
